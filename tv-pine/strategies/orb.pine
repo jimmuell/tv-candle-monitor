@@ -1,0 +1,138 @@
+// =============================================================================
+// TVCM ORB Strategy — TV Candle Monitor Protocol v1 strategy indicator
+// =============================================================================
+//
+// Purpose: expose the ORB user config (session window, range length, direction
+// filter, breakout buffer) to the TV Candle Monitor app via Pine indicator
+// INPUTS. Renders the opening-range box and ORB high/low lines for visual
+// reference. Signal logic lives in src/strategies/orb.js — this indicator
+// is visual + config only.
+//
+// USAGE
+// -----
+// 1. Paste this whole file into TradingView's Pine Editor.
+// 2. Save it (any name; identification is via tvcm_version + tvcm_role inputs).
+// 3. Add it to your chart alongside the TVCM Base Levels indicator.
+// 4. Open the indicator's settings and adjust the ORB config group if needed.
+//    Defaults: 15-min range, 08:30-11:00 CT trading window, buffer 1 tick.
+//
+// The app reads inputs via study.properties().inputs.state() (positional in_N
+// keys). Input declaration ORDER IS CONTRACT — match ORB_V1_LAYOUT in
+// src/tv-reader.js. Run npm run test:layout to verify no drift.
+//
+// =============================================================================
+
+//@version=6
+indicator("TVCM ORB Strategy", shorttitle="TVCM ORB", overlay=true, max_lines_count=10, max_boxes_count=5, max_labels_count=10)
+
+// -----------------------------------------------------------------------------
+// PROTOCOL METADATA (in_0..in_2) — required for TVCM identification
+// -----------------------------------------------------------------------------
+
+g_proto = "TVCM Protocol"
+
+tvcm_version       = input.int   (1,          "tvcm_version",       minval=1, maxval=1, group=g_proto)
+tvcm_role          = input.string("strategy", "tvcm_role",          options=["base","strategy"], group=g_proto)
+tvcm_strategy_name = input.string("ORB",      "tvcm_strategy_name", group=g_proto)
+
+// -----------------------------------------------------------------------------
+// ORB CONFIG (in_3..in_8)
+// -----------------------------------------------------------------------------
+
+g_orb = "ORB Config"
+
+orb_session_start          = input.string("08:30",            "orb_session_start",          group=g_orb, tooltip="Session start in HH:MM 24-hour format (Chicago time). ORB range begins here.")
+orb_session_end            = input.string("11:00",            "orb_session_end",            group=g_orb, tooltip="Trading window close in HH:MM (Chicago time). No ORB signals after this.")
+orb_range_minutes          = input.int   (15,                 "orb_range_minutes",          minval=1, group=g_orb, tooltip="Minutes after session_start that define the Opening Range.")
+orb_direction_filter       = input.string("both",            "orb_direction_filter",        options=["both","long_only","short_only"], group=g_orb, tooltip="Suppress signals in one direction.")
+orb_breakout_buffer_ticks  = input.int   (1,                 "orb_breakout_buffer_ticks",   minval=0, group=g_orb, tooltip="Ticks beyond ORB high/low required for a breakout. Reduces noise.")
+orb_timezone               = input.string("America/Chicago", "orb_timezone",               group=g_orb, tooltip="Timezone for session_start/end. Use TZ database name (e.g. America/Chicago).")
+
+// -----------------------------------------------------------------------------
+// ORB COMPUTATION (visual only — signal logic is in src/strategies/orb.js)
+// -----------------------------------------------------------------------------
+
+// Pine's time() session strings use "HHMM-HHMM" format (no colons, no internal
+// hyphens beyond the start/end separator). Helpers below convert the user's
+// "HH:MM" inputs into that format and handle the range-end arithmetic correctly.
+
+// Pad a non-negative integer to 2 digits.
+pad2(n) =>
+    nn = math.floor(n)
+    (nn < 10 ? "0" : "") + str.tostring(nn)
+
+// "HH:MM" → total minutes since midnight.
+hhmm_to_min(s) =>
+    str.tonumber(str.substring(s, 0, 2)) * 60 + str.tonumber(str.substring(s, 3, 5))
+
+// Total minutes since midnight → "HHMM" (no colon — Pine session format).
+min_to_hhmm(total_min) =>
+    pad2(total_min / 60) + pad2(total_min % 60)
+
+// "HH:MM" → "HHMM" (strip colon — Pine session format).
+strip_colon(s) => str.substring(s, 0, 2) + str.substring(s, 3, 5)
+
+// Identify bars in the opening range using a session string.
+// time() returns na when the bar is outside the given session.
+//
+// The ":23456" suffix restricts to weekdays (1=Sun, 7=Sat). Without it,
+// any Saturday or Sunday bars in the chart history would also be treated
+// as in-session — fine for most futures (24-hour weekend close) but a
+// hazard for any symbol that does trade weekends. Cheap to add, hard to
+// debug if missed. Pattern adopted from a battle-tested ES ORB strategy
+// reviewed on 2026-05-10.
+is_in_session(sess) =>
+    not na(time(timeframe.period, sess + ":23456", orb_timezone))
+
+// Track ORB high/low across the range period.
+var float orb_high = na
+var float orb_low  = na
+var bool  orb_done = false
+
+// Build the range-window session string ("HHMM-HHMM" with no colons).
+// is_in_session() will append the weekday filter.
+range_end_min = hhmm_to_min(orb_session_start) + orb_range_minutes
+range_window  = strip_colon(orb_session_start) + "-" + min_to_hhmm(range_end_min)
+
+is_range_bar     = is_in_session(range_window)
+new_range_window = is_range_bar and not is_range_bar[1]  // first bar of a fresh range
+
+// Reset orb_high/low at the start of EVERY new range window, not just at the
+// first-ever bar. Without this reset, math.min/max accumulate across every
+// 08:30-08:45 CT window in the loaded chart history — orb_low ends up at the
+// all-time low across many days, which is wrong.
+if new_range_window
+    orb_high := high
+    orb_low  := low
+    orb_done := false
+else if is_range_bar
+    orb_high := math.max(orb_high, high)
+    orb_low  := math.min(orb_low, low)
+
+// Freeze once we leave the range window (range complete for this session).
+if not is_range_bar and not orb_done and not na(orb_high)
+    orb_done := true
+
+// -----------------------------------------------------------------------------
+// VISUALS — clean plot()+fill() approach (no manual line/box lifecycle)
+// -----------------------------------------------------------------------------
+//
+// Adopted from the reference ES ORB strategy reviewed on 2026-05-10. plot()
+// draws each level as a horizontal line that auto-extends across all bars
+// where orb_high/orb_low is non-na; fill() fills the band between them. No
+// var line / var box state to manage and no manual delete/redraw on islast.
+// The single label still uses the var pattern because there's no equivalent
+// label-fill primitive in Pine.
+
+color_high = color.new(color.red,   0)  // ORB high — resistance, breakout-up level
+color_low  = color.new(color.green, 0)  // ORB low — support, breakout-down level
+
+orb_high_plot = plot(orb_high, "ORB H", color=color_high, linewidth=2, style=plot.style_linebr)
+orb_low_plot  = plot(orb_low,  "ORB L", color=color_low,  linewidth=2, style=plot.style_linebr)
+fill(orb_high_plot, orb_low_plot, color=color.new(color.yellow, 88), title="ORB Zone")
+
+var label lbl_orb = na
+if barstate.islast and not na(orb_high) and not na(orb_low)
+    if not na(lbl_orb)
+        label.delete(lbl_orb)
+    lbl_orb := label.new(bar_index + 5, (orb_high + orb_low) / 2, "ORB", xloc=xloc.bar_index, color=color.new(color.yellow, 60), textcolor=color.white, style=label.style_label_left, size=size.tiny)

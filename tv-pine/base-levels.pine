@@ -1,0 +1,212 @@
+// =============================================================================
+// TVCM Base Levels — TV Candle Monitor Protocol v1 base indicator
+// =============================================================================
+//
+// Purpose: communicate the chart's static levels and zones from TradingView
+// to the TV Candle Monitor app via Pine indicator INPUTS (which are first-class
+// and stable in the TV Charting Library API), instead of relying on TV's
+// brittle drawing extraction.
+//
+// HOW THIS WORKS
+// --------------
+// The app walks every study on the active chart, reads each study's input
+// values, and treats any study whose `tvcm_version` input equals 1 as a
+// TVCM-participating study. It then parses out the level_<N> and zone_<N>
+// inputs by their TITLE (which is the canonical protocol key — the title of
+// every protocol input below is set to its protocol key, e.g. "tvcm_level_1_kind").
+//
+// USAGE
+// -----
+// 1. Paste this whole file into TradingView's Pine Editor.
+// 2. Save it as a script (any name; the TVCM identification is via inputs).
+// 3. Add it to your chart.
+// 4. Open the indicator's settings and configure the levels/zones you want
+//    the app to know about. Set `kind` for each slot you want active; leave
+//    others on "none" to disable.
+//
+// PROTOCOL CONTRACT
+// -----------------
+//   tvcm_version          int     must be 1
+//   tvcm_role             string  "base"
+//   tvcm_strategy_name    string  "" (empty for base; strategies set this)
+//
+//   For each level slot N (1..6):
+//     tvcm_level_<N>_kind   string  "none" disables this slot
+//     tvcm_level_<N>_price  float   the price level
+//     tvcm_level_<N>_label  string  optional human-readable label
+//
+//   For each zone slot N (1..3):
+//     tvcm_zone_<N>_kind    string  "none" disables this slot
+//     tvcm_zone_<N>_low     float   lower bound
+//     tvcm_zone_<N>_high    float   upper bound
+//     tvcm_zone_<N>_label   string  optional human-readable label
+//
+// Colors are hardcoded per-kind in the indicator (consistent visual language
+// across charts). User-overridable color is a v2 protocol concern.
+//
+// =============================================================================
+
+//@version=6
+indicator("TVCM Base Levels", shorttitle="TVCM Base", overlay=true, max_lines_count=50, max_boxes_count=20, max_labels_count=50)
+
+// -----------------------------------------------------------------------------
+// PROTOCOL METADATA — required for TVCM identification
+// -----------------------------------------------------------------------------
+
+g_proto = "TVCM Protocol"
+
+tvcm_version = input.int(1, "tvcm_version", minval=1, maxval=1, group=g_proto, tooltip="TVCM Protocol version. Must be 1 for v1.")
+tvcm_role    = input.string("base", "tvcm_role", options=["base", "strategy"], group=g_proto, tooltip="Role: 'base' for user-configured static levels, 'strategy' for app-side strategy indicators.")
+tvcm_strategy_name = input.string("", "tvcm_strategy_name", group=g_proto, tooltip="Empty for base. Strategy indicators set this to e.g. 'ORB'.")
+
+// -----------------------------------------------------------------------------
+// LEVELS — 6 user-configurable slots
+//
+// Note: the `options=` array is duplicated per-input because Pine v5's
+// input.string requires the options list to be a literal array at the call
+// site. The canonical kind enums live in the protocol spec; keep these in
+// sync with docs/handoff/2026-05-09-handoff.md.
+// -----------------------------------------------------------------------------
+
+// PHASE 2.5 TEST DEFAULTS BAKED IN: Levels 1-3 + Zone 1 ship with test values
+// so the protocol round-trip can be verified without typing them by hand each
+// time the indicator is reloaded. Once Phase 2.5 is signed off, change the
+// defaults back to "none" / 0.0 / "" for production use.
+
+g_l1 = "Level 1"
+tvcm_level_1_kind  = input.string("support",       "tvcm_level_1_kind",  options=["none", "support", "resistance", "vwap", "prior_high", "prior_low", "prior_close", "opening", "premarket_high", "premarket_low", "ma", "custom"], group=g_l1)
+tvcm_level_1_price = input.float (7395.0,          "tvcm_level_1_price", group=g_l1)
+tvcm_level_1_label = input.string("Major support", "tvcm_level_1_label", group=g_l1)
+
+g_l2 = "Level 2"
+tvcm_level_2_kind  = input.string("resistance",    "tvcm_level_2_kind",  options=["none", "support", "resistance", "vwap", "prior_high", "prior_low", "prior_close", "opening", "premarket_high", "premarket_low", "ma", "custom"], group=g_l2)
+tvcm_level_2_price = input.float (7428.0,          "tvcm_level_2_price", group=g_l2)
+tvcm_level_2_label = input.string("Day resistance","tvcm_level_2_label", group=g_l2)
+
+g_l3 = "Level 3"
+tvcm_level_3_kind  = input.string("prior_high",    "tvcm_level_3_kind",  options=["none", "support", "resistance", "vwap", "prior_high", "prior_low", "prior_close", "opening", "premarket_high", "premarket_low", "ma", "custom"], group=g_l3)
+tvcm_level_3_price = input.float (7432.0,          "tvcm_level_3_price", group=g_l3)
+tvcm_level_3_label = input.string("Prior day high","tvcm_level_3_label", group=g_l3)
+
+g_l4 = "Level 4"
+tvcm_level_4_kind  = input.string("none", "tvcm_level_4_kind",  options=["none", "support", "resistance", "vwap", "prior_high", "prior_low", "prior_close", "opening", "premarket_high", "premarket_low", "ma", "custom"], group=g_l4)
+tvcm_level_4_price = input.float (0.0,    "tvcm_level_4_price", group=g_l4)
+tvcm_level_4_label = input.string("",     "tvcm_level_4_label", group=g_l4)
+
+g_l5 = "Level 5"
+tvcm_level_5_kind  = input.string("none", "tvcm_level_5_kind",  options=["none", "support", "resistance", "vwap", "prior_high", "prior_low", "prior_close", "opening", "premarket_high", "premarket_low", "ma", "custom"], group=g_l5)
+tvcm_level_5_price = input.float (0.0,    "tvcm_level_5_price", group=g_l5)
+tvcm_level_5_label = input.string("",     "tvcm_level_5_label", group=g_l5)
+
+g_l6 = "Level 6"
+tvcm_level_6_kind  = input.string("none", "tvcm_level_6_kind",  options=["none", "support", "resistance", "vwap", "prior_high", "prior_low", "prior_close", "opening", "premarket_high", "premarket_low", "ma", "custom"], group=g_l6)
+tvcm_level_6_price = input.float (0.0,    "tvcm_level_6_price", group=g_l6)
+tvcm_level_6_label = input.string("",     "tvcm_level_6_label", group=g_l6)
+
+// -----------------------------------------------------------------------------
+// ZONES — 3 user-configurable slots
+// -----------------------------------------------------------------------------
+
+g_z1 = "Zone 1"
+tvcm_zone_1_kind  = input.string("rejection",          "tvcm_zone_1_kind",  options=["none", "rejection", "demand", "supply", "fvg", "order_block", "opening_range", "custom"], group=g_z1)
+tvcm_zone_1_low   = input.float (7420.0,               "tvcm_zone_1_low",   group=g_z1)
+tvcm_zone_1_high  = input.float (7424.0,               "tvcm_zone_1_high",  group=g_z1)
+tvcm_zone_1_label = input.string("Current congestion", "tvcm_zone_1_label", group=g_z1)
+
+g_z2 = "Zone 2"
+tvcm_zone_2_kind  = input.string("none", "tvcm_zone_2_kind",  options=["none", "rejection", "demand", "supply", "fvg", "order_block", "opening_range", "custom"], group=g_z2)
+tvcm_zone_2_low   = input.float (0.0,    "tvcm_zone_2_low",   group=g_z2)
+tvcm_zone_2_high  = input.float (0.0,    "tvcm_zone_2_high",  group=g_z2)
+tvcm_zone_2_label = input.string("",     "tvcm_zone_2_label", group=g_z2)
+
+g_z3 = "Zone 3"
+tvcm_zone_3_kind  = input.string("none", "tvcm_zone_3_kind",  options=["none", "rejection", "demand", "supply", "fvg", "order_block", "opening_range", "custom"], group=g_z3)
+tvcm_zone_3_low   = input.float (0.0,    "tvcm_zone_3_low",   group=g_z3)
+tvcm_zone_3_high  = input.float (0.0,    "tvcm_zone_3_high",  group=g_z3)
+tvcm_zone_3_label = input.string("",     "tvcm_zone_3_label", group=g_z3)
+
+// -----------------------------------------------------------------------------
+// RENDERING HELPERS
+// -----------------------------------------------------------------------------
+
+color_for_level_kind(kind) =>
+    switch kind
+        "support"        => color.new(color.green,   0)
+        "resistance"     => color.new(color.red,     0)
+        "vwap"           => color.new(color.orange,  0)
+        "prior_high"     => color.new(color.fuchsia, 0)
+        "prior_low"      => color.new(color.fuchsia, 0)
+        "prior_close"    => color.new(color.gray,    0)
+        "opening"        => color.new(color.aqua,    0)
+        "premarket_high" => color.new(color.purple,  0)
+        "premarket_low"  => color.new(color.purple,  0)
+        "ma"             => color.new(color.yellow,  0)
+        "custom"         => color.new(color.silver,  0)
+        =>                  color.new(color.silver, 100)
+
+color_for_zone_kind(kind) =>
+    switch kind
+        "rejection"     => color.red
+        "demand"        => color.green
+        "supply"        => color.red
+        "fvg"           => color.aqua
+        "order_block"   => color.orange
+        "opening_range" => color.yellow
+        "custom"        => color.silver
+        =>                 color.silver
+
+is_level_active(kind, price) => kind != "none" and not na(price) and price != 0.0
+is_zone_active(kind, lo, hi) => kind != "none" and not na(lo) and not na(hi) and lo != 0.0 and hi != 0.0 and hi > lo
+
+// -----------------------------------------------------------------------------
+// LEVELS — render as horizontal lines via plot()
+// -----------------------------------------------------------------------------
+
+plot(is_level_active(tvcm_level_1_kind, tvcm_level_1_price) ? tvcm_level_1_price : na, "Level 1", color=color_for_level_kind(tvcm_level_1_kind), linewidth=1)
+plot(is_level_active(tvcm_level_2_kind, tvcm_level_2_price) ? tvcm_level_2_price : na, "Level 2", color=color_for_level_kind(tvcm_level_2_kind), linewidth=1)
+plot(is_level_active(tvcm_level_3_kind, tvcm_level_3_price) ? tvcm_level_3_price : na, "Level 3", color=color_for_level_kind(tvcm_level_3_kind), linewidth=1)
+plot(is_level_active(tvcm_level_4_kind, tvcm_level_4_price) ? tvcm_level_4_price : na, "Level 4", color=color_for_level_kind(tvcm_level_4_kind), linewidth=1)
+plot(is_level_active(tvcm_level_5_kind, tvcm_level_5_price) ? tvcm_level_5_price : na, "Level 5", color=color_for_level_kind(tvcm_level_5_kind), linewidth=1)
+plot(is_level_active(tvcm_level_6_kind, tvcm_level_6_price) ? tvcm_level_6_price : na, "Level 6", color=color_for_level_kind(tvcm_level_6_kind), linewidth=1)
+
+// -----------------------------------------------------------------------------
+// LEVEL LABELS — render once on the right edge
+// -----------------------------------------------------------------------------
+
+draw_level_label(kind, price, lbl_text) =>
+    var label lbl = na
+    if barstate.islast
+        if not na(lbl)
+            label.delete(lbl)
+        if is_level_active(kind, price)
+            txt = lbl_text == "" ? kind : lbl_text
+            lbl := label.new(x=bar_index + 5, y=price, text=txt, xloc=xloc.bar_index, color=color.new(color_for_level_kind(kind), 80), textcolor=color.white, style=label.style_label_left, size=size.small)
+
+draw_level_label(tvcm_level_1_kind, tvcm_level_1_price, tvcm_level_1_label)
+draw_level_label(tvcm_level_2_kind, tvcm_level_2_price, tvcm_level_2_label)
+draw_level_label(tvcm_level_3_kind, tvcm_level_3_price, tvcm_level_3_label)
+draw_level_label(tvcm_level_4_kind, tvcm_level_4_price, tvcm_level_4_label)
+draw_level_label(tvcm_level_5_kind, tvcm_level_5_price, tvcm_level_5_label)
+draw_level_label(tvcm_level_6_kind, tvcm_level_6_price, tvcm_level_6_label)
+
+// -----------------------------------------------------------------------------
+// ZONES — render as boxes spanning a wide horizontal range
+// -----------------------------------------------------------------------------
+
+draw_zone(kind, lo, hi, lbl_text) =>
+    var box bx = na
+    var label lbl = na
+    if barstate.islast
+        if not na(bx)
+            box.delete(bx)
+        if not na(lbl)
+            label.delete(lbl)
+        if is_zone_active(kind, lo, hi)
+            zone_color = color_for_zone_kind(kind)
+            bx := box.new(left=bar_index - 500, top=hi, right=bar_index + 100, bottom=lo, bgcolor=color.new(zone_color, 80), border_color=color.new(zone_color, 40), border_width=1)
+            txt = lbl_text == "" ? kind : lbl_text
+            lbl := label.new(x=bar_index + 5, y=(lo + hi) / 2, text=txt, xloc=xloc.bar_index, color=color.new(zone_color, 60), textcolor=color.white, style=label.style_label_left, size=size.small)
+
+draw_zone(tvcm_zone_1_kind, tvcm_zone_1_low, tvcm_zone_1_high, tvcm_zone_1_label)
+draw_zone(tvcm_zone_2_kind, tvcm_zone_2_low, tvcm_zone_2_high, tvcm_zone_2_label)
+draw_zone(tvcm_zone_3_kind, tvcm_zone_3_low, tvcm_zone_3_high, tvcm_zone_3_label)

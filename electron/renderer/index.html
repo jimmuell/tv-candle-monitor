@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>TV Candle Monitor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+
+    <header class="titlebar" id="dragRegion">
+      <div class="symbol-block">
+        <span class="symbol" id="symbol">—</span>
+        <span class="tf" id="timeframe">—</span>
+        <span class="mode" id="modeBadge">PAPER</span>
+      </div>
+      <div class="price-block">
+        <span class="price" id="price">—</span>
+        <span class="trend" id="trend"></span>
+      </div>
+      <div class="window-actions" id="windowActions">
+        <button class="btn-icon" id="pinBtn" title="Toggle always-on-top" aria-label="pin">PIN</button>
+        <button class="btn-icon" id="minBtn" title="Minimize" aria-label="minimize">&minus;</button>
+        <button class="btn-icon close" id="closeBtn" title="Close" aria-label="close">&times;</button>
+      </div>
+    </header>
+
+    <div class="status-row">
+      <span class="dot" id="connDot" data-state="idle"></span>
+      <span class="status-label" id="connLabel">Idle</span>
+      <span class="updated" id="lastUpdate"></span>
+    </div>
+
+    <div class="session-bar" id="sessionBar" data-state="idle">
+      <div class="session-bar-left" id="sessionLeft"></div>
+      <div class="session-bar-right" id="sessionRight"></div>
+    </div>
+
+    <main class="content">
+
+      <section class="section">
+        <div class="section-head">
+          <h3 class="section-title">Latest read</h3>
+          <span class="section-meta" id="latestMeta"></span>
+        </div>
+        <article class="card commentary" id="commentaryCard">
+          <div class="empty-state">
+            <p class="empty-title">Watching for actionable setups</p>
+            <p class="empty-sub">Commentary will appear here on each meaningful candle close.</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h3 class="section-title">Recent events</h3>
+          <span class="section-meta" id="historyMeta">0</span>
+        </div>
+        <ul class="history" id="historyList"></ul>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h3 class="section-title">Open trades</h3>
+          <span class="section-meta" id="openTradesMeta">0</span>
+        </div>
+        <div class="empty-state small" id="openTrades">
+          <p>Trade journaling lands in Phase 3.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="footer">
+      <span class="footer-status" id="footerStatus">Initializing…</span>
+      <span class="footer-spacer"></span>
+      <span class="footer-tag" id="replayTag" hidden>REPLAY</span>
+    </footer>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

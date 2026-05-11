@@ -1,0 +1,37 @@
+{
+  "name": "tv-candle-monitor",
+  "productName": "TV Candle Monitor",
+  "version": "0.1.0",
+  "description": "Floating panel that monitors TradingView candle-by-candle, narrates actionable setups, and journals your trades.",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --inspect",
+    "test:patterns": "node test/patterns.test.js",
+    "test:layout": "node test/layout-drift.test.js",
+    "test:orb": "node test/strategies/orb.test.js",
+    "monitor:cli": "node src/monitor.js",
+    "rebuild": "electron-rebuild",
+    "postinstall": "electron-rebuild",
+    "tv:launch": "pkill -f 'TradingView' 2>/dev/null; sleep 1; open -n -a TradingView --args --remote-debugging-port=9222 && echo 'TradingView launched with CDP on port 9222'",
+    "tv:probe": "node tools/probe-tv.js --out probe.json",
+    "tv:probe-tvcm": "node tools/probe-tvcm.js --out probe-tvcm.json",
+    "tv:probe-properties": "node tools/probe-properties.js --out probe-properties.json",
+    "tv:dump": "node tools/dump-tv.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.0",
+    "better-sqlite3": "^11.3.0",
+    "chrome-remote-interface": "^0.33.2",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "electron": "^32.0.0",
+    "@electron/rebuild": "^3.6.0"
+  }
+}

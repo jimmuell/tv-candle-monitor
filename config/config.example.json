@@ -1,0 +1,44 @@
+{
+  "tv": {
+    "cdpHost": "localhost",
+    "cdpPort": 9222,
+    "pollIntervalMs": 1000,
+    "useMockReader": true
+  },
+  "anthropic": {
+    "apiKeyEnv": "ANTHROPIC_API_KEY",
+    "model": "claude-sonnet-4-6",
+    "maxOutputTokens": 2500,
+    "enabled": true
+  },
+  "session": {
+    "mode": "paper",
+    "defaultStopTicks": 8,
+    "defaultTargetTicks": 16,
+    "tickValue": 1.25
+  },
+  "filter": {
+    "zoneProximityTicks": 4,
+    "perZoneCooldownSec": 90,
+    "globalCooldownSec": 20,
+    "fireOn": {
+      "notablePatterns": true,
+      "zoneInteractions": true,
+      "trendOrMaEvents": true,
+      "everyCandleIfActionable": true
+    }
+  },
+  "ui": {
+    "alwaysOnTop": true,
+    "width": 380,
+    "height": 720,
+    "x": null,
+    "y": null,
+    "hideDockIcon": true,
+    "voiceReadHeadlines": false
+  },
+  "logging": {
+    "level": "info",
+    "fileLogPath": "./tv-monitor.log"
+  }
+}

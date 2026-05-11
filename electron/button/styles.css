@@ -1,0 +1,127 @@
+/* electron/button/styles.css — floating toggle button (TradingGYM pattern) */
+
+/* Force the grab cursor on every element; .fab + .icon override below.
+   With titleBarStyle: 'customButtonsOnHover' on the BrowserWindow (see
+   main.js) the OS no longer suppresses cursor styles, so `grab`/`grabbing`
+   work as expected. */
+* {
+  box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+*:active { cursor: grabbing; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  /* 1/255-alpha background turns every pixel of the window into a
+     hit-testable surface for macOS. Without this, transparent regions
+     defer cursor display to whatever window is underneath, which is why
+     the `move` cursor only flickered in some spots before. */
+  background: rgba(0, 0, 0, 0.004);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* The entire 80x80 window is the drag handle. The inner .fab below
+     overrides this with no-drag for clicks. */
+  -webkit-app-region: drag;
+}
+
+/* Visible ring — purely a visual surface now. Drag is handled by body.
+   Cursor is set explicitly here too — inheritance from body to children is
+   inconsistent on macOS Electron transparent windows, so set it on every
+   element except .fab to guarantee uniform feedback. */
+.ring {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(14, 17, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+.ring:active { cursor: grabbing; }
+
+/* Explicit cursor on the SVG inside the button too, otherwise hovering on
+   the icon's strokes can pop a default cursor. */
+.icon { cursor: pointer; }
+
+/* Inner click target — 44x44, sits inside the ring with a 10px border that
+   remains drag region. Distinguishable from the ring via gradient + accent
+   border so the user can see the click area. */
+.fab {
+  -webkit-app-region: no-drag;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(88, 166, 255, 0.35);
+  background: linear-gradient(135deg, #1c2230 0%, #0e1116 100%);
+  color: #58a6ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: transform 100ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+}
+
+.fab:hover {
+  border-color: rgba(88, 166, 255, 0.7);
+  transform: scale(1.05);
+}
+
+.fab:active {
+  transform: scale(0.95);
+}
+
+.fab.active {
+  border-color: rgba(88, 166, 255, 1);
+  box-shadow:
+    0 0 12px rgba(88, 166, 255, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  color: #58a6ff;
+  display: block;
+}
+
+/* Unseen-event indicator — small red dot in the upper-right of the fab. */
+.dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f85149;
+  border: 2px solid #0e1116;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 160ms, transform 160ms;
+  pointer-events: none;
+}
+
+.dot.show {
+  opacity: 1;
+  transform: scale(1);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248, 81, 73, 0.55); }
+  50%      { box-shadow: 0 0 0 6px rgba(248, 81, 73, 0); }
+}

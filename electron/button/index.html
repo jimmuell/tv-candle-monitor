@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>TVCM Button</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!--
+    Two-layer drag/click split (TradingGYM Live pattern):
+      .ring  → 64x64, VISIBLE background, -webkit-app-region: drag    (OS-native window drag)
+      .fab   → 44x44, inside the ring,    -webkit-app-region: no-drag (click target)
+    The ring MUST have visible pixels — macOS won't hit-test fully-transparent
+    regions for window dragging.
+  -->
+  <div class="ring" id="ring">
+    <button class="fab" id="fab" aria-label="Toggle TV Candle Monitor panel" title="TV Candle Monitor — drag the ring or empty area to move" style="-webkit-app-region: no-drag; cursor: pointer;">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <line x1="7" y1="3.5" x2="7" y2="20.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        <rect x="4.5" y="8" width="5" height="9" fill="currentColor" rx="0.6" />
+        <line x1="16" y1="6" x2="16" y2="22" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        <rect x="13.5" y="11" width="5" height="6.5" fill="none" stroke="currentColor" stroke-width="1.4" rx="0.6" />
+      </svg>
+      <span class="dot" id="dot" aria-hidden="true"></span>
+    </button>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
